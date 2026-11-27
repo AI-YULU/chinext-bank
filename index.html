@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>创业板 / 中证银行</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main>
+    <header>
+      <p class="kicker">每天 400 元</p>
+      <h1>创业板 / 中证银行</h1>
+      <p class="rule">
+        比值用创业板收盘除以中证银行收盘。跌破 0.24，银行全仓换创业板，之后定投创业板。收到 0.58，创业板全仓换银行，之后定投银行。中间不停，手里是哪边，这 400 元就买哪边。
+      </p>
+    </header>
+
+    <section class="advice" id="advice">
+      <p class="eyebrow" id="advice-when">正在取今天的行情</p>
+      <h2 id="advice-title">请稍等</h2>
+      <p class="lead" id="advice-detail"></p>
+    </section>
+
+    <h2 class="section">赚到的钱</h2>
+    <p class="note" id="profit-read">绿线是从 2015 年 5 月起累计赚到的钱，单位是万元。圆点是四次换仓。</p>
+    <div class="chart-wrap">
+      <svg id="profit" viewBox="0 0 1000 520" role="img" aria-label="累计赚到的钱"></svg>
+    </div>
+
+    <section class="quotes" id="quotes" aria-label="实时行情">
+      <article data-k="cy"><p>创业板</p><strong>—</strong><span></span></article>
+      <article data-k="bk"><p>中证银行</p><strong>—</strong><span></span></article>
+      <article data-k="ratio"><p>比值</p><strong>—</strong><span>创业板 / 银行</span></article>
+      <article data-k="sh"><p>上证</p><strong>—</strong><span></span></article>
+      <article data-k="hs"><p>沪深300</p><strong>—</strong><span></span></article>
+    </section>
+
+    <section class="ruler-wrap" aria-label="比值落在哪一段">
+      <div class="ruler" id="ruler">
+        <div class="fill" id="ruler-fill"></div>
+        <i id="ruler-dot"></i>
+      </div>
+      <div class="ruler-scale">
+        <span>0.24 换创业板</span>
+        <span>中间继续买手里的</span>
+        <span>0.58 换银行</span>
+      </div>
+    </section>
+
+    <section class="stats" id="stats" aria-label="账户">
+      <article><p>市值</p><strong>—</strong></article>
+      <article><p>投入</p><strong>—</strong></article>
+      <article><p>赚到</p><strong>—</strong></article>
+      <article><p>年化</p><strong>—</strong></article>
+      <article><p>最深回撤</p><strong>—</strong></article>
+    </section>
+    <p class="note" id="account-note"></p>
+
+    <h2 class="section">周 K 线、比值、赚到的钱</h2>
+    <p class="note">一根 K 线是一个星期。蓝底这段定投创业板，橙底这段定投银行。区间里写这一段两个指数涨跌了多少。竖线上写从哪边全仓换到哪边。</p>
+    <p class="note" id="chart-read"></p>
+    <div class="chart-wrap">
+      <svg id="chart" viewBox="0 0 1200 640" role="img" aria-label="创业板和中证银行的周K线、比值，以及赚到的钱"></svg>
+    </div>
+
+    <h2 class="section">每年收益率</h2>
+    <p class="note">账户按每一笔 400 元的交款日折算。指数是收盘到收盘，分红没算进去。2015 年从 5 月 19 日起，因为这一天之前中证银行没有日线。</p>
+    <div class="table-wrap">
+      <table id="years">
+        <thead>
+          <tr>
+            <th>年份</th>
+            <th>账户</th>
+            <th>上证</th>
+            <th>沪深300</th>
+            <th>创业板</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </main>
+  <script src="history.js"></script>
+  <script src="logic.js"></script>
+  <script src="chart.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

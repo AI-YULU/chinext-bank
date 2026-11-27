@@ -1,0 +1,332 @@
+function weekKey(iso) {
+  const d = new Date(iso + "T00:00:00Z");
+  const day = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() - day + 1);
+  return d.toISOString().slice(0, 10);
+}
+
+function pctLabel(from, to) {
+  if (!from) return "—";
+  const n = (to / from - 1) * 100;
+  const body = Math.abs(n).toFixed(1) + "%";
+  if (n > 0.05) return "+" + body;
+  if (n < -0.05) return "−" + body;
+  return "0%";
+}
+
+function drawProfit(svg, book) {
+  if (!svg || !book.days.length) return;
+  const W = 1000;
+  const H = 520;
+  const PL = 56;
+  const PR = 20;
+  const top = 28;
+  const bottom = 36;
+  const plotW = W - PL - PR;
+  const plotH = H - top - bottom;
+  const n = book.days.length;
+  const xOf = (i) => PL + (i / Math.max(1, n - 1)) * plotW;
+  const values = book.days.map((d, i) => (d.mv - (i + 1) * 400) / 10000);
+  const maxV = Math.max(10, ...values);
+  const minV = Math.min(0, ...values);
+  const yOf = (v) => top + ((maxV - v) / (maxV - minV)) * plotH;
+  const ink = "#1c1915";
+  const muted = "#6f675e";
+  const paper = "#fffdf8";
+  const line = "#1b7a45";
+  const parts = [];
+  parts.push('<rect width="' + W + '" height="' + H + '" fill="' + paper + '"/>');
+  parts.push('<text x="' + PL + '" y="18" fill="' + line + '" font-size="14">累计赚到的钱（万元）</text>');
+  [0, maxV / 2, maxV].forEach((v) => {
+    const y = yOf(v);
+    parts.push('<line x1="' + PL + '" x2="' + (W - PR) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="#e3d9cc"/>');
+    parts.push('<text x="' + (PL - 8) + '" y="' + (y + 4).toFixed(1) + '" fill="' + muted + '" font-size="12" text-anchor="end">' + Math.round(v) + "</text>");
+  });
+  let d = "";
+  values.forEach((v, i) => {
+    d += (i ? "L" : "M") + xOf(i).toFixed(1) + "," + yOf(v).toFixed(1);
+  });
+  parts.push('<path d="' + d + '" fill="none" stroke="' + line + '" stroke-width="2.5"/>');
+  const seen = {};
+  book.days.forEach((day, i) => {
+    const y = day.date.slice(0, 4);
+    if (!seen[y]) {
+      seen[y] = true;
+      parts.push('<text x="' + xOf(i).toFixed(1) + '" y="' + (H - 12) + '" fill="' + muted + '" font-size="12" text-anchor="middle">' + y + "</text>");
+    }
+  });
+  book.switches.forEach((s) => {
+    const i = book.days.findIndex((day) => day.date === s.date);
+    if (i < 0) return;
+    const x = xOf(i);
+    const y = yOf(book.days[i].mv / 10000);
+    const color = s.to === "创业板" ? "#1d4e89" : "#c45c26";
+    parts.push('<line x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + top + '" y2="' + (H - bottom) + '" stroke="' + ink + '" stroke-dasharray="2 3"/>');
+    const placeLeft = x > W - 150;
+    parts.push('<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="5" fill="' + color + '"/>');
+    parts.push('<text x="' + (placeLeft ? x - 8 : x + 6).toFixed(1) + '" y="' + Math.max(top + 16, y - 10).toFixed(1) + '" fill="' + color + '" font-size="12" text-anchor="' + (placeLeft ? "end" : "start") + '">' + s.from + "全仓换" + s.to + "</text>");
+  });
+  svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+  svg.innerHTML = parts.join("");
+  svg.onmousemove = (e) => {
+    const rect = svg.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * W;
+    const i = Math.max(0, Math.min(n - 1, Math.round(((x - PL) / plotW) * (n - 1))));
+    const day = book.days[i];
+    const read = document.getElementById("profit-read");
+    const earned = (day.mv - (i + 1) * 400) / 10000;
+    if (read) read.textContent = day.date + "　累计赚了 " + earned.toFixed(1) + " 万　定投" + day.hold;
+  };
+}
+
+function drawChart(svg, rows, book) {
+  if (!svg || !book.days.length) return;
+  const days = book.days.map((d, i) => {
+    const src = rows[i] || {};
+    return {
+      date: d.date,
+      cyO: src.cyO == null ? d.cy : src.cyO,
+      cyH: src.cyH == null ? d.cy : src.cyH,
+      cyL: src.cyL == null ? d.cy : src.cyL,
+      cy: d.cy,
+      bkO: src.bkO == null ? d.bk : src.bkO,
+      bkH: src.bkH == null ? d.bk : src.bkH,
+      bkL: src.bkL == null ? d.bk : src.bkL,
+      bk: d.bk,
+      ratio: d.ratio,
+      mv: d.mv,
+    };
+  });
+
+  const weeks = [];
+  let cur = null;
+  days.forEach((d, i) => {
+    const key = weekKey(d.date);
+    if (!cur || cur.key !== key) {
+      cur = {
+        key: key,
+        start: d.date,
+        end: d.date,
+        i0: i,
+        i1: i,
+        cyO: d.cyO, cyH: d.cyH, cyL: d.cyL, cy: d.cy,
+        bkO: d.bkO, bkH: d.bkH, bkL: d.bkL, bk: d.bk,
+        ratio: d.ratio,
+        mv: d.mv,
+      };
+      weeks.push(cur);
+    } else {
+      cur.end = d.date;
+      cur.i1 = i;
+      cur.cyH = Math.max(cur.cyH, d.cyH, d.cy);
+      cur.cyL = Math.min(cur.cyL, d.cyL, d.cy);
+      cur.cy = d.cy;
+      cur.bkH = Math.max(cur.bkH, d.bkH, d.bk);
+      cur.bkL = Math.min(cur.bkL, d.bkL, d.bk);
+      cur.bk = d.bk;
+      cur.ratio = d.ratio;
+      cur.mv = d.mv;
+    }
+  });
+
+  const n = weeks.length;
+  const W = 1200;
+  const H = 640;
+  const PL = 58;
+  const PR = 108;
+  const plotW = W - PL - PR;
+  const slot = plotW / n;
+  const xOf = (i) => PL + (i + 0.5) * slot;
+  const cyTop = 26;
+  const cyH = 118;
+  const midGap = 50;
+  const bkTop = cyTop + cyH + midGap;
+  const bkH = 108;
+  const holdGap = 48;
+  const ratioTop = bkTop + bkH + holdGap;
+  const ratioH = 92;
+  const pnlTop = ratioTop + ratioH + 24;
+  const pnlH = 128;
+
+  function yScale(min, max, top, h) {
+    const pad = (max - min) * 0.08 || 1;
+    const lo = min - pad;
+    const hi = max + pad;
+    return (v) => top + ((hi - v) / (hi - lo)) * h;
+  }
+  const cyMin = Math.min.apply(null, weeks.map((w) => w.cyL));
+  const cyMax = Math.max.apply(null, weeks.map((w) => w.cyH));
+  const bkMin = Math.min.apply(null, weeks.map((w) => w.bkL));
+  const bkMax = Math.max.apply(null, weeks.map((w) => w.bkH));
+  const pnlMin = Math.min.apply(null, weeks.map((w) => w.mv / 10000));
+  const pnlMax = Math.max.apply(null, weeks.map((w) => w.mv / 10000));
+  const yCy = yScale(cyMin, cyMax, cyTop, cyH);
+  const yBk = yScale(bkMin, bkMax, bkTop, bkH);
+  const yRatio = yScale(0.18, 0.7, ratioTop, ratioH);
+  const yPnl = yScale(Math.min(0, pnlMin), pnlMax, pnlTop, pnlH);
+
+  const cyColor = "#1d4e89";
+  const cyLite = "#8eafd4";
+  const bkColor = "#c45c26";
+  const bkLite = "#e3a27a";
+  const ratioColor = "#3d4a9a";
+  const pnlColor = "#1b7a45";
+  const ink = "#1c1915";
+  const muted = "#6f675e";
+  const paper = "#fffdf8";
+
+  const cuts = [{ date: days[0].date, i: 0 }].concat(book.switches.map((s) => {
+    const i = days.findIndex((d) => d.date === s.date);
+    return { date: s.date, i: i < 0 ? 0 : i };
+  }));
+  cuts.push({ date: days[days.length - 1].date, i: days.length - 1 });
+
+  function weekIndex(dayIndex) {
+    for (let k = 0; k < weeks.length; k++) {
+      if (dayIndex <= weeks[k].i1) return k;
+    }
+    return weeks.length - 1;
+  }
+
+  const holds = [];
+  for (let k = 0; k < cuts.length - 1; k++) {
+    const a = days[cuts[k].i];
+    const b = days[cuts[k + 1].i];
+    const name = k === 0 ? "银行" : book.switches[k - 1].to;
+    holds.push({
+      from: weekIndex(cuts[k].i),
+      to: k === cuts.length - 2 ? n : weekIndex(cuts[k + 1].i),
+      name: name,
+      cy: pctLabel(a.cy, b.cy),
+      bk: pctLabel(a.bk, b.bk),
+    });
+  }
+
+  const parts = [];
+  parts.push('<rect width="' + W + '" height="' + H + '" fill="' + paper + '"/>');
+  parts.push(text(PL, 16, "创业板周 K 线", cyColor, 12, "start"));
+  parts.push(text(PL, bkTop - 6, "中证银行周 K 线", bkColor, 12, "start"));
+  parts.push(text(PL, ratioTop + 14, "创业板 / 银行", ratioColor, 12, "start"));
+  parts.push(text(PL, pnlTop - 8, "累计赚到的钱（万元）", pnlColor, 12, "start"));
+
+  holds.forEach((h) => {
+    const x = PL + h.from * slot;
+    const w = Math.max(slot, (h.to - h.from + 1) * slot);
+    const color = h.name === "创业板" ? cyColor : bkColor;
+    parts.push('<rect x="' + x.toFixed(1) + '" y="' + cyTop + '" width="' + w.toFixed(1) + '" height="' + (pnlTop + pnlH - cyTop) + '" fill="' + color + '" opacity="0.13"/>');
+  });
+
+  function candles(prefix, y, up, down) {
+    const bw = Math.max(1.2, slot * 0.62);
+    weeks.forEach((w, i) => {
+      const o = w[prefix + "O"];
+      const h = w[prefix + "H"];
+      const l = w[prefix + "L"];
+      const c = w[prefix];
+      const x = xOf(i);
+      const color = c >= o ? up : down;
+      const y1 = y(Math.max(o, c));
+      const y2 = y(Math.min(o, c));
+      parts.push('<line x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + y(h).toFixed(1) + '" y2="' + y(l).toFixed(1) + '" stroke="' + color + '" stroke-width="1"/>');
+      parts.push('<rect x="' + (x - bw / 2).toFixed(1) + '" y="' + y1.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1, y2 - y1).toFixed(1) + '" fill="' + color + '"/>');
+    });
+  }
+  candles("cy", yCy, cyColor, cyLite);
+  candles("bk", yBk, bkColor, bkLite);
+
+  parts.push(hLine(yRatio(0.24), muted, "4 3"));
+  parts.push(hLine(yRatio(0.58), muted, "4 3"));
+  parts.push(text(W - PR + 8, yRatio(0.58) + 4, "0.58 换银行", muted, 11, "start"));
+  parts.push(text(W - PR + 8, yRatio(0.24) + 4, "0.24 买创业板", muted, 11, "start"));
+
+  let ratioPath = "";
+  let pnlPath = "";
+  weeks.forEach((w, i) => {
+    ratioPath += (i ? "L" : "M") + xOf(i).toFixed(1) + "," + yRatio(w.ratio).toFixed(1);
+    pnlPath += (i ? "L" : "M") + xOf(i).toFixed(1) + "," + yPnl(w.mv / 10000).toFixed(1);
+  });
+  parts.push('<path d="' + ratioPath + '" fill="none" stroke="' + ratioColor + '" stroke-width="1.5"/>');
+  parts.push(hLine(yPnl(0), "#e3d9cc", ""));
+  parts.push('<path d="' + pnlPath + '" fill="none" stroke="' + pnlColor + '" stroke-width="1.7"/>');
+
+  holds.forEach((h) => {
+    const x = PL + h.from * slot;
+    const w = Math.max(slot, (h.to - h.from + 1) * slot);
+    const color = h.name === "创业板" ? cyColor : bkColor;
+    const boxW = 108;
+    const boxH = 40;
+    let boxX = x + Math.max(0, (w - boxW) / 2);
+    if (w < boxW + 8) boxX = Math.min(x + 8, W - 8 - boxW);
+    const boxY = bkTop + bkH + (holdGap - boxH) / 2;
+    parts.push(box(boxX, boxY, boxW, boxH));
+    const lines = ["定投" + h.name, "创业板 " + h.cy, "银行 " + h.bk];
+    lines.forEach((line, li) => {
+      parts.push(text(boxX + boxW / 2, boxY + 14 + li * 12, line, color, 11, "middle"));
+    });
+  });
+
+  book.switches.forEach((s) => {
+    const dayIndex = days.findIndex((d) => d.date === s.date);
+    const wi = weekIndex(dayIndex < 0 ? 0 : dayIndex);
+    const x = xOf(wi);
+    const color = s.to === "创业板" ? cyColor : bkColor;
+    parts.push('<line x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + cyTop + '" y2="' + (pnlTop + pnlH) + '" stroke="' + ink + '" stroke-dasharray="2 3" stroke-width="1"/>');
+    const boxW = 54;
+    const boxH = 40;
+    const boxX = Math.max(PL, Math.min(x - boxW / 2, W - PR - boxW));
+    const boxY = cyTop + cyH + (midGap - boxH) / 2;
+    parts.push(box(boxX, boxY, boxW, boxH));
+    [s.from, "全仓换", s.to].forEach((line, li) => {
+      parts.push(text(boxX + boxW / 2, boxY + 14 + li * 12, line, color, 11, "middle"));
+    });
+    const y = yPnl(weeks[wi].mv / 10000);
+    parts.push('<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="4.5" fill="' + color + '"/>');
+  });
+
+  const seen = {};
+  weeks.forEach((w, i) => {
+    const y = w.end.slice(0, 4);
+    if (!seen[y]) {
+      seen[y] = true;
+      parts.push(text(xOf(i), H - 8, y, muted, 11, "middle"));
+    }
+  });
+  [cyMin, (cyMin + cyMax) / 2, cyMax].forEach((v) => {
+    parts.push(text(PL - 6, yCy(v) + 4, String(Math.round(v)), muted, 10, "end"));
+  });
+  [bkMin, (bkMin + bkMax) / 2, bkMax].forEach((v) => {
+    parts.push(text(PL - 6, yBk(v) + 4, String(Math.round(v)), muted, 10, "end"));
+  });
+  [0, pnlMax * 0.5, pnlMax].forEach((v) => {
+    parts.push(text(PL - 6, yPnl(v) + 4, String(Math.round(v)), muted, 10, "end"));
+  });
+
+  svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+  svg.innerHTML = parts.join("");
+  svg.onmousemove = (e) => {
+    const rect = svg.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * W;
+    const i = Math.max(0, Math.min(n - 1, Math.round((x - PL) / slot - 0.5)));
+    const w = weeks[i];
+    const hold = holds.find((h) => i >= h.from && i < h.to);
+    const sw = book.switches.find((s) => weekIndex(days.findIndex((d) => d.date === s.date)) === i);
+    const read = document.getElementById("chart-read");
+    if (!read) return;
+    read.textContent = w.end + " 这一周　定投" + (hold ? hold.name : "") + "　创业板 " + Math.round(w.cy) + "　银行 " + Math.round(w.bk) + "　比值 " + w.ratio.toFixed(3) + "　累计赚了 " + (w.mv / 10000).toFixed(1) + " 万" + (sw ? "　这周" + sw.from + "全仓换" + sw.to : "");
+  };
+  svg.onmouseleave = () => {
+    const read = document.getElementById("chart-read");
+    if (read) read.textContent = "";
+  };
+
+  function text(x, y, value, fill, size, anchor) {
+    return '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" fill="' + fill + '" font-size="' + size + '" text-anchor="' + anchor + '">' + value + "</text>";
+  }
+  function hLine(y, color, dash) {
+    const extra = dash ? ' stroke-dasharray="' + dash + '"' : "";
+    return '<line x1="' + PL + '" x2="' + (W - PR) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="' + color + '"' + extra + '/>';
+  }
+  function box(x, y, w, h) {
+    return '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + w + '" height="' + h + '" fill="' + paper + '" opacity="0.94"/>';
+  }
+}
