@@ -8,18 +8,6 @@
 </head>
 <body>
   <main>
-    <section class="ruler-wrap" aria-label="比值落在哪一段">
-      <div class="ruler" id="ruler">
-        <b class="ruler-now" id="ruler-now">—</b>
-        <i id="ruler-dot"></i>
-      </div>
-      <div class="ruler-scale">
-        <span>0.24 换创业板</span>
-        <span>中间继续买手里的</span>
-        <span>0.58 换银行</span>
-      </div>
-    </section>
-
     <header>
       <p class="kicker">每天 400 元</p>
       <h1>创业板 / 中证银行</h1>
@@ -27,6 +15,18 @@
         比值用创业板收盘除以中证银行收盘。跌破 0.24，银行全仓换创业板，之后定投创业板。收到 0.58，创业板全仓换银行，之后定投银行。中间不停，手里是哪边，这 400 元就买哪边。
       </p>
     </header>
+
+    <section class="ruler-wrap" aria-label="比值落在哪一段">
+      <div class="ruler" id="ruler">
+        <i id="ruler-dot"></i>
+        <b class="ruler-now" id="ruler-now"></b>
+      </div>
+      <div class="ruler-scale">
+        <span>0.24 换创业板</span>
+        <span>中间继续买手里的</span>
+        <span>0.58 换银行</span>
+      </div>
+    </section>
 
     <section class="advice" id="advice">
       <p class="eyebrow" id="advice-when">正在取今天的行情</p>

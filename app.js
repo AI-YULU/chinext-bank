@@ -153,8 +153,8 @@ function paintRatio(ratio) {
   $("ruler-dot").style.left = pos + "%";
   const now = $("ruler-now");
   now.textContent = ratio.toFixed(3);
-  now.style.left = Math.min(94, Math.max(6, pos)) + "%";
-  now.className = "ruler-now on " + (ratio < 0.24 ? "zone-cy" : ratio >= 0.58 ? "zone-bk" : "");
+  now.style.left = pos + "%";
+  now.className = "ruler-now on";
 }
 
 function yearName(y, isFirst, isLast) {
