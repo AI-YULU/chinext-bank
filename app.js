@@ -20,11 +20,6 @@ function wan(n, digits) {
   return v.toFixed(d) + " 万";
 }
 
-function signedWan(n) {
-  const text = wan(n, 1);
-  return (n > 0 ? "+" : n < 0 ? "" : "") + text.replace(/^-/, "−");
-}
-
 function pct(x) {
   if (x == null || Number.isNaN(x)) return "—";
   const n = x * 100;
@@ -45,6 +40,10 @@ function pctText(x) {
 function monthDay(iso) {
   const [y, m, d] = iso.split("-");
   return Number(m) + "月" + Number(d) + "日";
+}
+
+function cnDate(iso) {
+  return iso.slice(0, 4) + "年" + monthDay(iso);
 }
 
 function shanghaiNow() {
@@ -228,22 +227,10 @@ function render(quote) {
   stat[2].textContent = wan(book.pnl, 0);
   stat[3].textContent = (book.xirr * 100).toFixed(1) + "%";
   stat[4].textContent = "−" + (book.maxDd * 100).toFixed(1) + "%";
-  $("account-note").textContent =
-    "从 2015年5月19日算到" +
-    book.days[book.days.length - 1].date +
-    "。现在定投" +
-    book.hold +
-    "，这一轮浮盈 " +
-    signedWan(book.openPnl) +
-    "。最深回撤是 " +
-    book.ddPeakDate +
-    " 的 " +
-    wan(book.ddPeakMv, 0) +
-    " 到 " +
-    book.ddTroughDate +
-    " 的 " +
-    wan(book.ddTroughMv, 0) +
-    "。";
+  const firstDay = book.days[0].date;
+  const lastDay = book.days[book.days.length - 1].date;
+  $("chart-caption").textContent =
+    "从" + cnDate(firstDay) + "到" + cnDate(lastDay) + "，创业板指数K线，中证银行K线，二者比值及每日定投400元的资金盈利情况";
 
   let prevEnd = null;
   const body = document.querySelector("#years tbody");
