@@ -151,6 +151,10 @@ function paintRatio(ratio) {
   card.querySelector("strong").textContent = ratio.toFixed(3);
   const pos = Math.min(100, Math.max(0, ((ratio - LO) / (HI - LO)) * 100));
   $("ruler-dot").style.left = pos + "%";
+  const now = $("ruler-now");
+  now.textContent = ratio.toFixed(3);
+  now.style.left = Math.min(94, Math.max(6, pos)) + "%";
+  now.className = "ruler-now on " + (ratio < 0.24 ? "zone-cy" : ratio >= 0.58 ? "zone-bk" : "");
 }
 
 function yearName(y, isFirst, isLast) {
