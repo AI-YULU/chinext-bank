@@ -27,26 +27,52 @@ function drawProfit(svg, book) {
   const n = book.days.length;
   const xOf = (i) => PL + (i / Math.max(1, n - 1)) * plotW;
   const values = book.days.map((d, i) => (d.mv - (i + 1) * 400) / 10000);
-  const maxV = Math.max(10, ...values);
-  const minV = Math.min(0, ...values);
-  const yOf = (v) => top + ((maxV - v) / (maxV - minV)) * plotH;
+  function alwaysBuy(side) {
+    let sh = 0;
+    return book.days.map((d, i) => {
+      const px = side === "bk" ? d.bk : d.cy;
+      sh += 400 / px;
+      return (sh * px - (i + 1) * 400) / 10000;
+    });
+  }
+  const bankValues = alwaysBuy("bk");
+  const cyValues = alwaysBuy("cy");
+  const all = values.concat(bankValues, cyValues);
+  const maxV = Math.max(10, ...all);
+  const minV = Math.min(0, ...all);
+  const yOf = (v) => top + ((maxV - v) / (maxV - minV || 1)) * plotH;
   const ink = "#1c1915";
   const muted = "#6f675e";
   const paper = "#fffdf8";
   const line = "#1b7a45";
+  const bankColor = "#c45c26";
+  const cyColor = "#1d4e89";
   const parts = [];
   parts.push('<rect width="' + W + '" height="' + H + '" fill="' + paper + '"/>');
-  parts.push('<text x="' + PL + '" y="18" fill="' + line + '" font-size="14">累计赚到的钱（万元）</text>');
-  [0, maxV / 2, maxV].forEach((v) => {
+  parts.push('<text x="' + PL + '" y="18" fill="' + ink + '" font-size="14">累计赚到的钱（万元）</text>');
+  const legend = [["换仓定投", line], ["一直定投银行", bankColor], ["一直定投创业板", cyColor]];
+  let lx = 250;
+  legend.forEach((item) => {
+    parts.push('<line x1="' + lx + '" x2="' + (lx + 18) + '" y1="14" y2="14" stroke="' + item[1] + '" stroke-width="2.5"/>');
+    parts.push('<text x="' + (lx + 22) + '" y="18" fill="' + ink + '" font-size="12">' + item[0] + "</text>");
+    lx += 22 + item[0].length * 12 + 18;
+  });
+  const ticks = [minV, 0, maxV / 2, maxV].filter((v, i, arr) => arr.findIndex((x) => Math.abs(x - v) < 0.5) === i);
+  ticks.forEach((v) => {
     const y = yOf(v);
     parts.push('<line x1="' + PL + '" x2="' + (W - PR) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="#e3d9cc"/>');
     parts.push('<text x="' + (PL - 8) + '" y="' + (y + 4).toFixed(1) + '" fill="' + muted + '" font-size="12" text-anchor="end">' + Math.round(v) + "</text>");
   });
-  let d = "";
-  values.forEach((v, i) => {
-    d += (i ? "L" : "M") + xOf(i).toFixed(1) + "," + yOf(v).toFixed(1);
-  });
-  parts.push('<path d="' + d + '" fill="none" stroke="' + line + '" stroke-width="2.5"/>');
+  function pathOf(series) {
+    let d = "";
+    series.forEach((v, i) => {
+      d += (i ? "L" : "M") + xOf(i).toFixed(1) + "," + yOf(v).toFixed(1);
+    });
+    return d;
+  }
+  parts.push('<path d="' + pathOf(cyValues) + '" fill="none" stroke="' + cyColor + '" stroke-width="1.8"/>');
+  parts.push('<path d="' + pathOf(bankValues) + '" fill="none" stroke="' + bankColor + '" stroke-width="1.8"/>');
+  parts.push('<path d="' + pathOf(values) + '" fill="none" stroke="' + line + '" stroke-width="2.5"/>');
   const seen = {};
   book.days.forEach((day, i) => {
     const y = day.date.slice(0, 4);
@@ -59,7 +85,7 @@ function drawProfit(svg, book) {
     const i = book.days.findIndex((day) => day.date === s.date);
     if (i < 0) return;
     const x = xOf(i);
-    const y = yOf(book.days[i].mv / 10000);
+    const y = yOf(values[i]);
     const color = s.to === "创业板" ? "#1d4e89" : "#c45c26";
     parts.push('<line x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + top + '" y2="' + (H - bottom) + '" stroke="' + ink + '" stroke-dasharray="2 3"/>');
     const placeLeft = x > W - 150;
@@ -74,8 +100,13 @@ function drawProfit(svg, book) {
     const i = Math.max(0, Math.min(n - 1, Math.round(((x - PL) / plotW) * (n - 1))));
     const day = book.days[i];
     const read = document.getElementById("profit-read");
-    const earned = (day.mv - (i + 1) * 400) / 10000;
-    if (read) read.textContent = day.date + "　累计赚了 " + earned.toFixed(1) + " 万　定投" + day.hold;
+    if (read) {
+      read.textContent =
+        day.date +
+        "　换仓 " + values[i].toFixed(1) +
+        " 万　一直买银行 " + bankValues[i].toFixed(1) +
+        " 万　一直买创业板 " + cyValues[i].toFixed(1) + " 万";
+    }
   };
 }
 
