@@ -123,7 +123,12 @@ async function loadMinuteMap(code) {
 
 async function loadTodayMinutes() {
   const [cy, bk] = await Promise.all([loadMinuteMap("sz399006"), loadMinuteMap("sz399986")]);
-  return Object.keys(cy).filter((t) => bk[t]).sort().map((t) => ({ time: t, ratio: cy[t] / bk[t] }));
+  return Object.keys(cy).filter((t) => bk[t]).sort().map((t) => ({
+    time: t,
+    cy: cy[t],
+    bk: bk[t],
+    ratio: cy[t] / bk[t],
+  }));
 }
 
 async function loadQuotes() {
