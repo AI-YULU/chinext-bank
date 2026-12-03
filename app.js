@@ -245,6 +245,7 @@ function render(quote) {
 
   if (window.drawProfit) drawProfit($("profit"), book);
   if (window.drawChart) drawChart($("chart"), rows, book);
+  if (window.drawYearRatio) drawYearRatio($("year-ratio"), rows);
 }
 
 async function tick() {

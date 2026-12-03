@@ -361,3 +361,98 @@ function drawChart(svg, rows, book) {
     return '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + w + '" height="' + h + '" fill="' + paper + '" opacity="0.94"/>';
   }
 }
+
+function drawYearRatio(svg, rows) {
+  if (!svg || !rows.length) return;
+  const end = rows[rows.length - 1].date;
+  const cut = new Date(end + "T00:00:00Z");
+  cut.setUTCDate(cut.getUTCDate() - 365);
+  const start = cut.toISOString().slice(0, 10);
+  const days = rows.filter((r) => r.date >= start && r.cy && r.bk).map((r) => ({
+    date: r.date,
+    ratio: r.cy / r.bk,
+  }));
+  if (days.length < 2) return;
+
+  const W = 1000;
+  const H = 300;
+  const PL = 52;
+  const PR = 16;
+  const top = 28;
+  const bottom = 32;
+  const plotW = W - PL - PR;
+  const plotH = H - top - bottom;
+  const n = days.length;
+  const xOf = (i) => PL + (i / (n - 1)) * plotW;
+  let lo = 0.24;
+  let hi = 0.58;
+  days.forEach((d) => {
+    if (d.ratio < lo) lo = d.ratio;
+    if (d.ratio > hi) hi = d.ratio;
+  });
+  const pad = (hi - lo) * 0.08;
+  lo -= pad;
+  hi += pad;
+  const yOf = (v) => top + ((hi - v) / (hi - lo)) * plotH;
+  const ink = "#1c1915";
+  const muted = "#6f675e";
+  const paper = "#fffdf8";
+  const line = "#1c1915";
+  const parts = [];
+
+  function text(x, y, value, fill, size, anchor) {
+    return '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" fill="' + fill + '" font-size="' + size + '" text-anchor="' + anchor + '">' + value + "</text>";
+  }
+
+  const first = days[0];
+  const last = days[n - 1];
+  const caption = "从" + cnDate(first.date) + "到" + cnDate(last.date) + "，每个交易日的创业板收盘除以中证银行收盘。虚线是 0.24 和 0.58。";
+  const note = document.getElementById("year-ratio-read");
+  if (note) note.textContent = caption;
+
+  parts.push('<rect width="' + W + '" height="' + H + '" fill="' + paper + '"/>');
+  parts.push(text(PL, 18, "过去一年的比值", ink, 14, "start"));
+
+  [0.3, 0.4, 0.5, 0.24, 0.58].forEach((v) => {
+    if (v < lo || v > hi) return;
+    const y = yOf(v);
+    const dash = v === 0.24 || v === 0.58 ? ' stroke-dasharray="4 3"' : "";
+    parts.push('<line x1="' + PL + '" x2="' + (W - PR) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="#e3d9cc"' + dash + '/>');
+    parts.push(text(PL - 8, y + 4, v.toFixed(2), muted, 12, "end"));
+  });
+
+  let d = "";
+  days.forEach((day, i) => {
+    d += (i ? "L" : "M") + xOf(i).toFixed(1) + "," + yOf(day.ratio).toFixed(1);
+  });
+  parts.push('<path d="' + d + '" fill="none" stroke="' + line + '" stroke-width="1.8"/>');
+  const lx = xOf(n - 1);
+  const ly = yOf(last.ratio);
+  parts.push('<circle cx="' + lx.toFixed(1) + '" cy="' + ly.toFixed(1) + '" r="3.5" fill="' + ink + '"/>');
+  parts.push(text(lx - 8, ly - 8, last.ratio.toFixed(3), ink, 12, "end"));
+
+  let lastLabel = -80;
+  days.forEach((day, i) => {
+    const monthStart = i === 0 || day.date.slice(0, 7) !== days[i - 1].date.slice(0, 7);
+    if (!monthStart) return;
+    const x = xOf(i);
+    if (x - lastLabel < 36) return;
+    lastLabel = x;
+    const yearChanged = i === 0 || day.date.slice(0, 4) !== days[i - 1].date.slice(0, 4);
+    const label = (yearChanged ? day.date.slice(0, 4) + "年" : "") + Number(day.date.slice(5, 7)) + "月";
+    parts.push(text(x, H - 10, label, muted, 12, "middle"));
+  });
+
+  svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+  svg.innerHTML = parts.join("");
+  svg.onmousemove = (e) => {
+    const rect = svg.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * W;
+    const i = Math.max(0, Math.min(n - 1, Math.round(((x - PL) / plotW) * (n - 1))));
+    const day = days[i];
+    if (note) note.textContent = cnDate(day.date) + "　比值 " + day.ratio.toFixed(3);
+  };
+  svg.onmouseleave = () => {
+    if (note) note.textContent = caption;
+  };
+}
