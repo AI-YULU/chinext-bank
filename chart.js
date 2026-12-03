@@ -376,8 +376,6 @@ function drawYearRatio(svg, rows, minutes) {
   const start = cut.toISOString().slice(0, 10);
   const days = rows.filter((r) => r.date >= start && r.cy && r.bk).map((r) => ({
     date: r.date,
-    cy: r.cy,
-    bk: r.bk,
     ratio: r.cy / r.bk,
   }));
   if (days.length < 2) return;
@@ -411,31 +409,7 @@ function drawYearRatio(svg, rows, minutes) {
   const muted = "#6f675e";
   const paper = "#fffdf8";
   const line = "#1c1915";
-  const cyColor = "#1d4e89";
-  const bkColor = "#c45c26";
   const parts = [];
-
-  function stretchY(values) {
-    let a = values[0];
-    let b = values[0];
-    values.forEach((v) => {
-      if (v < a) a = v;
-      if (v > b) b = v;
-    });
-    const span = Math.max(b - a, Math.abs(b) * 0.002, 1e-6);
-    const extra = span * 0.08;
-    a -= extra;
-    b += extra;
-    return (v) => top + ((b - v) / (b - a)) * plotH;
-  }
-
-  function linePath(items, xAt, yAt) {
-    let d = "";
-    items.forEach((item, i) => {
-      d += (i ? "L" : "M") + xAt(item, i).toFixed(1) + "," + yAt(item).toFixed(1);
-    });
-    return d;
-  }
 
   function text(x, y, value, fill, size, anchor) {
     return '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" fill="' + fill + '" font-size="' + size + '" text-anchor="' + anchor + '">' + value + "</text>";
@@ -443,18 +417,12 @@ function drawYearRatio(svg, rows, minutes) {
 
   const first = days[0];
   const last = days[n - 1];
-  const caption = "从" + cnDate(first.date) + "到" + cnDate(last.date) + "。黑线是比值，蓝线是创业板指数，橙线是中证银行指数。绿线是 0.24，红线是 0.58。蓝线和橙线各自按这段的高低拉开，左边刻度只对黑线。" + (showToday ? "右边是当天这三条线。" : "");
+  const caption = "从" + cnDate(first.date) + "到" + cnDate(last.date) + "，每个交易日的创业板收盘除以中证银行收盘。绿线是 0.24，红线是 0.58。" + (showToday ? "右边是当天每分钟的比值，上下按这一天的高低拉开。" : "");
   const note = document.getElementById("year-ratio-read");
   if (note) note.textContent = caption;
 
   parts.push('<rect width="' + W + '" height="' + H + '" fill="' + paper + '"/>');
-  parts.push(text(PL, 18, "过去一年", ink, 14, "start"));
-  parts.push('<line x1="' + (PL + 78) + '" x2="' + (PL + 94) + '" y1="14" y2="14" stroke="' + ink + '" stroke-width="2.4"/>');
-  parts.push(text(PL + 98, 18, "比值", ink, 12, "start"));
-  parts.push('<line x1="' + (PL + 136) + '" x2="' + (PL + 152) + '" y1="14" y2="14" stroke="' + cyColor + '" stroke-width="2.4"/>');
-  parts.push(text(PL + 156, 18, "创业板", cyColor, 12, "start"));
-  parts.push('<line x1="' + (PL + 206) + '" x2="' + (PL + 222) + '" y1="14" y2="14" stroke="' + bkColor + '" stroke-width="2.4"/>');
-  parts.push(text(PL + 226, 18, "银行", bkColor, 12, "start"));
+  parts.push(text(PL, 18, "过去一年的比值", ink, 14, "start"));
 
   [0.3, 0.4, 0.5].forEach((v) => {
     if (v < lo || v > hi) return;
@@ -463,11 +431,11 @@ function drawYearRatio(svg, rows, minutes) {
     parts.push(text(PL - 8, y + 4, v.toFixed(2), muted, 12, "end"));
   });
 
-  const yCy = stretchY(days.map((day) => day.cy));
-  const yBk = stretchY(days.map((day) => day.bk));
-  parts.push('<path d="' + linePath(days, (day, i) => xOf(i), (day) => yCy(day.cy)) + '" fill="none" stroke="' + cyColor + '" stroke-width="1.4"/>');
-  parts.push('<path d="' + linePath(days, (day, i) => xOf(i), (day) => yBk(day.bk)) + '" fill="none" stroke="' + bkColor + '" stroke-width="1.4"/>');
-  parts.push('<path d="' + linePath(days, (day, i) => xOf(i), (day) => yOf(day.ratio)) + '" fill="none" stroke="' + line + '" stroke-width="1.8"/>');
+  let d = "";
+  days.forEach((day, i) => {
+    d += (i ? "L" : "M") + xOf(i).toFixed(1) + "," + yOf(day.ratio).toFixed(1);
+  });
+  parts.push('<path d="' + d + '" fill="none" stroke="' + line + '" stroke-width="1.8"/>');
 
   [
     { v: 0.24, color: "#1b7a45" },
@@ -517,12 +485,11 @@ function drawYearRatio(svg, rows, minutes) {
     const xT = (hhmm) => todayX0 + (minuteSlot(hhmm) / 239) * (todayX1 - todayX0);
     parts.push('<line x1="' + (todayX0 - gap / 2).toFixed(1) + '" x2="' + (todayX0 - gap / 2).toFixed(1) + '" y1="' + top + '" y2="' + (H - bottom) + '" stroke="#e3d9cc"/>');
     parts.push(text(todayX0, 18, "当天", ink, 14, "start"));
-    const yTCy = stretchY(today.map((m) => m.cy));
-    const yTBk = stretchY(today.map((m) => m.bk));
-    const xToday = (m) => xT(m.time);
-    parts.push('<path d="' + linePath(today, xToday, (m) => yTCy(m.cy)) + '" fill="none" stroke="' + cyColor + '" stroke-width="1.4"/>');
-    parts.push('<path d="' + linePath(today, xToday, (m) => yTBk(m.bk)) + '" fill="none" stroke="' + bkColor + '" stroke-width="1.4"/>');
-    parts.push('<path d="' + linePath(today, xToday, (m) => yT(m.ratio)) + '" fill="none" stroke="' + line + '" stroke-width="1.8"/>');
+    let td = "";
+    today.forEach((m, i) => {
+      td += (i ? "L" : "M") + xT(m.time).toFixed(1) + "," + yT(m.ratio).toFixed(1);
+    });
+    parts.push('<path d="' + td + '" fill="none" stroke="' + line + '" stroke-width="1.8"/>');
     const lastM = today[today.length - 1];
     const tx = xT(lastM.time);
     const ty = yT(lastM.ratio);
@@ -558,12 +525,12 @@ function drawYearRatio(svg, rows, minutes) {
       });
       const hh = best.time.slice(0, 2);
       const mm = best.time.slice(2, 4);
-      if (note) note.textContent = "当天 " + hh + ":" + mm + "　比值 " + best.ratio.toFixed(3) + "　创业板 " + best.cy.toFixed(2) + "　银行 " + best.bk.toFixed(2);
+      if (note) note.textContent = "当天 " + hh + ":" + mm + "　比值 " + best.ratio.toFixed(3);
       return;
     }
     const i = Math.max(0, Math.min(n - 1, Math.round(((x - PL) / plotW) * (n - 1))));
     const day = days[i];
-    if (note) note.textContent = cnDate(day.date) + "　比值 " + day.ratio.toFixed(3) + "　创业板 " + day.cy.toFixed(2) + "　银行 " + day.bk.toFixed(2);
+    if (note) note.textContent = cnDate(day.date) + "　比值 " + day.ratio.toFixed(3);
   };
   svg.onmouseleave = () => {
     if (note) note.textContent = caption;
