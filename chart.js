@@ -376,7 +376,7 @@ function drawYearRatio(svg, rows) {
 
   const W = 1000;
   const H = 300;
-  const PL = 52;
+  const PL = 60;
   const PR = 16;
   const top = 28;
   const bottom = 32;
@@ -406,15 +406,17 @@ function drawYearRatio(svg, rows) {
 
   const first = days[0];
   const last = days[n - 1];
-  const caption = "从" + cnDate(first.date) + "到" + cnDate(last.date) + "，每个交易日的创业板收盘除以中证银行收盘。绿线是 0.24，红线是 0.58。";
+  const caption = "从" + cnDate(first.date) + "到" + cnDate(last.date) + "，每个交易日的创业板收盘除以中证银行收盘。绿线是 0.24，红线是 0.58，蓝线是当天。";
   const note = document.getElementById("year-ratio-read");
   if (note) note.textContent = caption;
 
   parts.push('<rect width="' + W + '" height="' + H + '" fill="' + paper + '"/>');
   parts.push(text(PL, 18, "过去一年的比值", ink, 14, "start"));
 
+  const todayColor = "#1d4e89";
   [0.3, 0.4, 0.5].forEach((v) => {
     if (v < lo || v > hi) return;
+    if (Math.abs(v - last.ratio) < 0.025) return;
     const y = yOf(v);
     parts.push('<line x1="' + PL + '" x2="' + (W - PR) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="#e3d9cc"/>');
     parts.push(text(PL - 8, y + 4, v.toFixed(2), muted, 12, "end"));
@@ -435,10 +437,12 @@ function drawYearRatio(svg, rows) {
     parts.push('<line x1="' + PL + '" x2="' + (W - PR) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="' + mark.color + '" stroke-width="1.6"/>');
     parts.push(text(PL - 8, y + 4, mark.v.toFixed(2), mark.color, 12, "end"));
   });
+  const ty = yOf(last.ratio);
+  parts.push('<line x1="' + PL + '" x2="' + (W - PR) + '" y1="' + ty.toFixed(1) + '" y2="' + ty.toFixed(1) + '" stroke="' + todayColor + '" stroke-width="1.6"/>');
+  parts.push(text(PL - 8, ty + 4, last.ratio.toFixed(3), todayColor, 12, "end"));
   const lx = xOf(n - 1);
-  const ly = yOf(last.ratio);
-  parts.push('<circle cx="' + lx.toFixed(1) + '" cy="' + ly.toFixed(1) + '" r="3.5" fill="' + ink + '"/>');
-  parts.push(text(lx - 8, ly - 8, last.ratio.toFixed(3), ink, 12, "end"));
+  const ly = ty;
+  parts.push('<circle cx="' + lx.toFixed(1) + '" cy="' + ly.toFixed(1) + '" r="3.5" fill="' + todayColor + '"/>');
 
   let lastLabel = -80;
   days.forEach((day, i) => {
