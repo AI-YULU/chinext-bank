@@ -406,18 +406,17 @@ function drawYearRatio(svg, rows) {
 
   const first = days[0];
   const last = days[n - 1];
-  const caption = "从" + cnDate(first.date) + "到" + cnDate(last.date) + "，每个交易日的创业板收盘除以中证银行收盘。虚线是 0.24 和 0.58。";
+  const caption = "从" + cnDate(first.date) + "到" + cnDate(last.date) + "，每个交易日的创业板收盘除以中证银行收盘。绿线是 0.24，红线是 0.58。";
   const note = document.getElementById("year-ratio-read");
   if (note) note.textContent = caption;
 
   parts.push('<rect width="' + W + '" height="' + H + '" fill="' + paper + '"/>');
   parts.push(text(PL, 18, "过去一年的比值", ink, 14, "start"));
 
-  [0.3, 0.4, 0.5, 0.24, 0.58].forEach((v) => {
+  [0.3, 0.4, 0.5].forEach((v) => {
     if (v < lo || v > hi) return;
     const y = yOf(v);
-    const dash = v === 0.24 || v === 0.58 ? ' stroke-dasharray="4 3"' : "";
-    parts.push('<line x1="' + PL + '" x2="' + (W - PR) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="#e3d9cc"' + dash + '/>');
+    parts.push('<line x1="' + PL + '" x2="' + (W - PR) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="#e3d9cc"/>');
     parts.push(text(PL - 8, y + 4, v.toFixed(2), muted, 12, "end"));
   });
 
@@ -426,6 +425,16 @@ function drawYearRatio(svg, rows) {
     d += (i ? "L" : "M") + xOf(i).toFixed(1) + "," + yOf(day.ratio).toFixed(1);
   });
   parts.push('<path d="' + d + '" fill="none" stroke="' + line + '" stroke-width="1.8"/>');
+
+  [
+    { v: 0.24, color: "#1b7a45" },
+    { v: 0.58, color: "#b42318" },
+  ].forEach((mark) => {
+    if (mark.v < lo || mark.v > hi) return;
+    const y = yOf(mark.v);
+    parts.push('<line x1="' + PL + '" x2="' + (W - PR) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="' + mark.color + '" stroke-width="1.6"/>');
+    parts.push(text(PL - 8, y + 4, mark.v.toFixed(2), mark.color, 12, "end"));
+  });
   const lx = xOf(n - 1);
   const ly = yOf(last.ratio);
   parts.push('<circle cx="' + lx.toFixed(1) + '" cy="' + ly.toFixed(1) + '" r="3.5" fill="' + ink + '"/>');
