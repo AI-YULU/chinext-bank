@@ -362,7 +362,13 @@ function drawChart(svg, rows, book) {
   }
 }
 
-function drawYearRatio(svg, rows) {
+function minuteSlot(hhmm) {
+  const mins = Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(2, 4));
+  if (mins <= 11 * 60 + 30) return mins - (9 * 60 + 30);
+  return 120 + (mins - 13 * 60);
+}
+
+function drawYearRatio(svg, rows, minutes) {
   if (!svg || !rows.length) return;
   const end = rows[rows.length - 1].date;
   const cut = new Date(end + "T00:00:00Z");
@@ -373,14 +379,19 @@ function drawYearRatio(svg, rows) {
     ratio: r.cy / r.bk,
   }));
   if (days.length < 2) return;
+  const today = (minutes || []).filter((m) => m && m.time && m.ratio);
+  const showToday = today.length >= 2;
 
   const W = 1000;
   const H = 300;
-  const PL = 60;
+  const PL = 52;
   const PR = 16;
   const top = 28;
   const bottom = 32;
-  const plotW = W - PL - PR;
+  const todayW = showToday ? 250 : 0;
+  const gap = showToday ? 36 : 0;
+  const yearRight = W - PR - todayW - gap;
+  const plotW = yearRight - PL;
   const plotH = H - top - bottom;
   const n = days.length;
   const xOf = (i) => PL + (i / (n - 1)) * plotW;
@@ -406,19 +417,17 @@ function drawYearRatio(svg, rows) {
 
   const first = days[0];
   const last = days[n - 1];
-  const caption = "从" + cnDate(first.date) + "到" + cnDate(last.date) + "，每个交易日的创业板收盘除以中证银行收盘。绿线是 0.24，红线是 0.58，蓝线是当天。";
+  const caption = "从" + cnDate(first.date) + "到" + cnDate(last.date) + "，每个交易日的创业板收盘除以中证银行收盘。绿线是 0.24，红线是 0.58。" + (showToday ? "右边是当天每分钟的比值，上下按这一天的高低拉开。" : "");
   const note = document.getElementById("year-ratio-read");
   if (note) note.textContent = caption;
 
   parts.push('<rect width="' + W + '" height="' + H + '" fill="' + paper + '"/>');
   parts.push(text(PL, 18, "过去一年的比值", ink, 14, "start"));
 
-  const todayColor = "#1d4e89";
   [0.3, 0.4, 0.5].forEach((v) => {
     if (v < lo || v > hi) return;
-    if (Math.abs(v - last.ratio) < 0.025) return;
     const y = yOf(v);
-    parts.push('<line x1="' + PL + '" x2="' + (W - PR) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="#e3d9cc"/>');
+    parts.push('<line x1="' + PL + '" x2="' + yearRight + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="#e3d9cc"/>');
     parts.push(text(PL - 8, y + 4, v.toFixed(2), muted, 12, "end"));
   });
 
@@ -434,33 +443,91 @@ function drawYearRatio(svg, rows) {
   ].forEach((mark) => {
     if (mark.v < lo || mark.v > hi) return;
     const y = yOf(mark.v);
-    parts.push('<line x1="' + PL + '" x2="' + (W - PR) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="' + mark.color + '" stroke-width="1.6"/>');
+    parts.push('<line x1="' + PL + '" x2="' + yearRight + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="' + mark.color + '" stroke-width="1.6"/>');
     parts.push(text(PL - 8, y + 4, mark.v.toFixed(2), mark.color, 12, "end"));
   });
-  const ty = yOf(last.ratio);
-  parts.push('<line x1="' + PL + '" x2="' + (W - PR) + '" y1="' + ty.toFixed(1) + '" y2="' + ty.toFixed(1) + '" stroke="' + todayColor + '" stroke-width="1.6"/>');
-  parts.push(text(PL - 8, ty + 4, last.ratio.toFixed(3), todayColor, 12, "end"));
   const lx = xOf(n - 1);
-  const ly = ty;
-  parts.push('<circle cx="' + lx.toFixed(1) + '" cy="' + ly.toFixed(1) + '" r="3.5" fill="' + todayColor + '"/>');
+  const ly = yOf(last.ratio);
+  parts.push('<circle cx="' + lx.toFixed(1) + '" cy="' + ly.toFixed(1) + '" r="3.5" fill="' + ink + '"/>');
+  parts.push(text(lx - 8, ly - 8, last.ratio.toFixed(3), ink, 12, "end"));
 
   let lastLabel = -80;
+  let lastWide = false;
   days.forEach((day, i) => {
     const monthStart = i === 0 || day.date.slice(0, 7) !== days[i - 1].date.slice(0, 7);
     if (!monthStart) return;
     const x = xOf(i);
-    if (x - lastLabel < 36) return;
-    lastLabel = x;
     const yearChanged = i === 0 || day.date.slice(0, 4) !== days[i - 1].date.slice(0, 4);
     const label = (yearChanged ? day.date.slice(0, 4) + "年" : "") + Number(day.date.slice(5, 7)) + "月";
+    const wide = label.length > 4;
+    if (x - lastLabel < ((wide || lastWide) ? 88 : 40)) return;
+    lastLabel = x;
+    lastWide = wide;
     parts.push(text(x, H - 10, label, muted, 12, "middle"));
   });
+
+  let todayX0 = 0;
+  let todayX1 = 0;
+  if (showToday) {
+    todayX0 = yearRight + gap;
+    todayX1 = W - PR;
+    let tMin = today[0].ratio;
+    let tMax = today[0].ratio;
+    today.forEach((m) => {
+      if (m.ratio < tMin) tMin = m.ratio;
+      if (m.ratio > tMax) tMax = m.ratio;
+    });
+    const span = Math.max(tMax - tMin, 0.004);
+    const tPad = span * 0.22;
+    const tLo = tMin - tPad;
+    const tHi = tMax + tPad;
+    const yT = (v) => top + ((tHi - v) / (tHi - tLo)) * plotH;
+    const xT = (hhmm) => todayX0 + (minuteSlot(hhmm) / 239) * (todayX1 - todayX0);
+    parts.push('<line x1="' + (todayX0 - gap / 2).toFixed(1) + '" x2="' + (todayX0 - gap / 2).toFixed(1) + '" y1="' + top + '" y2="' + (H - bottom) + '" stroke="#e3d9cc"/>');
+    parts.push(text(todayX0, 18, "当天", ink, 14, "start"));
+    let td = "";
+    today.forEach((m, i) => {
+      td += (i ? "L" : "M") + xT(m.time).toFixed(1) + "," + yT(m.ratio).toFixed(1);
+    });
+    parts.push('<path d="' + td + '" fill="none" stroke="' + line + '" stroke-width="1.8"/>');
+    const lastM = today[today.length - 1];
+    const tx = xT(lastM.time);
+    const ty = yT(lastM.ratio);
+    parts.push('<circle cx="' + tx.toFixed(1) + '" cy="' + ty.toFixed(1) + '" r="3.5" fill="' + ink + '"/>');
+    const labelLeft = tx > todayX0 + (todayX1 - todayX0) * 0.72;
+    parts.push(text(labelLeft ? tx - 6 : tx + 6, ty - 8, lastM.ratio.toFixed(3), ink, 12, labelLeft ? "end" : "start"));
+    [tMin, tMax].forEach((v) => {
+      if (Math.abs(v - lastM.ratio) < span * 0.12) return;
+      parts.push(text(todayX0, yT(v) + 4, v.toFixed(3), muted, 12, "start"));
+    });
+    [["0930", "9:30"], ["1130", "11:30"], ["1500", "15:00"]].forEach((pair) => {
+      const anchor = pair[0] === "0930" ? "start" : pair[0] === "1500" ? "end" : "middle";
+      const x = pair[0] === "1500" ? todayX1 : xT(pair[0]);
+      parts.push(text(x, H - 10, pair[1], muted, 12, anchor));
+    });
+  }
 
   svg.setAttribute("viewBox", "0 0 " + W + " " + H);
   svg.innerHTML = parts.join("");
   svg.onmousemove = (e) => {
     const rect = svg.getBoundingClientRect();
     const x = ((e.clientX - rect.left) / rect.width) * W;
+    if (showToday && x >= todayX0) {
+      let best = today[0];
+      let bestDx = Infinity;
+      today.forEach((m) => {
+        const mx = todayX0 + (minuteSlot(m.time) / 239) * (todayX1 - todayX0);
+        const dx = Math.abs(mx - x);
+        if (dx < bestDx) {
+          best = m;
+          bestDx = dx;
+        }
+      });
+      const hh = best.time.slice(0, 2);
+      const mm = best.time.slice(2, 4);
+      if (note) note.textContent = "当天 " + hh + ":" + mm + "　比值 " + best.ratio.toFixed(3);
+      return;
+    }
     const i = Math.max(0, Math.min(n - 1, Math.round(((x - PL) / plotW) * (n - 1))));
     const day = days[i];
     if (note) note.textContent = cnDate(day.date) + "　比值 " + day.ratio.toFixed(3);

@@ -109,6 +109,23 @@ async function mergeRecent() {
   });
 }
 
+async function loadMinuteMap(code) {
+  const url = "https://web.ifzq.gtimg.cn/appstock/app/minute/query?code=" + code;
+  const data = await (await fetch(url)).json();
+  const rows = (((data.data || {})[code] || {}).data || {}).data || [];
+  const map = {};
+  rows.forEach((line) => {
+    const parts = line.split(" ");
+    map[parts[0]] = Number(parts[1]);
+  });
+  return map;
+}
+
+async function loadTodayMinutes() {
+  const [cy, bk] = await Promise.all([loadMinuteMap("sz399006"), loadMinuteMap("sz399986")]);
+  return Object.keys(cy).filter((t) => bk[t]).sort().map((t) => ({ time: t, ratio: cy[t] / bk[t] }));
+}
+
 async function loadQuotes() {
   const res = await fetch("https://qt.gtimg.cn/q=sz399006,sz399986,sh000001,sh000300");
   const text = new TextDecoder("gbk").decode(await res.arrayBuffer());
@@ -166,7 +183,7 @@ function liveBar(q) {
   return { o: q.open || q.price, h: q.high || q.price, l: q.low || q.price, c: q.price };
 }
 
-function render(quote) {
+function render(quote, minutes) {
   const rows = history.map((r) => Object.assign({}, r));
   const qDate = quote.cy.date;
   const cyBar = liveBar(quote.cy);
@@ -245,13 +262,15 @@ function render(quote) {
 
   if (window.drawProfit) drawProfit($("profit"), book);
   if (window.drawChart) drawChart($("chart"), rows, book);
-  if (window.drawYearRatio) drawYearRatio($("year-ratio"), rows);
+  if (window.drawYearRatio) drawYearRatio($("year-ratio"), rows, minutes || []);
 }
 
 async function tick() {
   const quote = await loadQuotes();
+  let minutes = [];
+  try { minutes = await loadTodayMinutes(); } catch (e) { /* 分钟线没取到，左边的一年日线照样画 */ }
   if (!history) return;
-  render(quote);
+  render(quote, minutes);
 }
 
 async function main() {
